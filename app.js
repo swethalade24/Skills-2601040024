@@ -11,6 +11,7 @@
 
   const STORAGE_MEMBER_KEY = "skillswap_active_member";
   const STORAGE_TAB_KEY = "skillswap_active_tab";
+  const STORAGE_THEME_KEY = "skillswap_theme";
 
   const state = {
     members: [],
@@ -21,6 +22,8 @@
     serverNowMs: Date.now(),
     activeMemberId: Number(localStorage.getItem(STORAGE_MEMBER_KEY)) || 1,
     activeTab: localStorage.getItem(STORAGE_TAB_KEY) || "marketplace",
+    theme: localStorage.getItem(STORAGE_THEME_KEY) || "light",
+    selectedDayIndex: 0,
     busy: false
   };
 
@@ -28,12 +31,29 @@
   const el = {
     memberSelect: document.getElementById("memberSelect"),
     headerBalanceValue: document.getElementById("headerBalanceValue"),
+    themeToggleBtn: document.getElementById("themeToggleBtn"),
+    themeIcon: document.getElementById("themeIcon"),
+    themeLabel: document.getElementById("themeLabel"),
     resetDemoBtn: document.getElementById("resetDemoBtn"),
     navTabs: Array.from(document.querySelectorAll(".nav-tab")),
     views: Array.from(document.querySelectorAll(".view")),
     statusBanner: document.getElementById("statusBanner"),
+    statusIcon: document.getElementById("statusIcon"),
     statusMessage: document.getElementById("statusMessage"),
     dismissStatusBtn: document.getElementById("dismissStatusBtn"),
+
+    // Hero
+    exploreSkillsBtn: document.getElementById("exploreSkillsBtn"),
+    becomeMentorBtn: document.getElementById("becomeMentorBtn"),
+    heroLiveOffers: document.getElementById("heroLiveOffers"),
+    heroActiveCredits: document.getElementById("heroActiveCredits"),
+    heroCompletedCount: document.getElementById("heroCompletedCount"),
+    marketplaceSection: document.getElementById("marketplaceSection"),
+
+    // Recommendations & Leaderboard
+    recommendationsSubtitle: document.getElementById("recommendationsSubtitle"),
+    recommendationsGrid: document.getElementById("recommendationsGrid"),
+    leaderboardContainer: document.getElementById("leaderboardContainer"),
 
     // Marketplace
     offerCountChip: document.getElementById("offerCountChip"),
@@ -44,13 +64,18 @@
     marketplaceGrid: document.getElementById("marketplaceGrid"),
 
     // Wallet
+    exportCsvBtn: document.getElementById("exportCsvBtn"),
     walletNetValue: document.getElementById("walletNetValue"),
     walletBalanceValue: document.getElementById("walletBalanceValue"),
     ledgerCountChip: document.getElementById("ledgerCountChip"),
     walletLedgerContainer: document.getElementById("walletLedgerContainer"),
 
-    // My Sessions
+    // My Sessions & Calendar
     sessionsCountChip: document.getElementById("sessionsCountChip"),
+    activeBookingsCountChip: document.getElementById("activeBookingsCountChip"),
+    selectedDayLabel: document.getElementById("selectedDayLabel"),
+    calendarDaysStrip: document.getElementById("calendarDaysStrip"),
+    calendarDayDetails: document.getElementById("calendarDayDetails"),
     mySessionsContainer: document.getElementById("mySessionsContainer"),
 
     // Mentor Desk
@@ -78,8 +103,18 @@
       .replace(/'/g, "&#39;");
   }
 
+  function applyTheme(theme) {
+    const next = theme === "dark" ? "dark" : "light";
+    state.theme = next;
+    localStorage.setItem(STORAGE_THEME_KEY, next);
+    document.documentElement.setAttribute("data-theme", next);
+    el.themeIcon.textContent = next === "dark" ? "☀" : "☾";
+    el.themeLabel.textContent = next === "dark" ? "Light" : "Dark";
+  }
+
   function showStatus(type, message) {
     el.statusBanner.className = `status-banner ${type}`;
+    el.statusIcon.textContent = type === "success" ? "✓" : "!";
     el.statusMessage.textContent = message;
     el.statusBanner.classList.remove("hidden");
   }
@@ -100,6 +135,16 @@
     });
   }
 
+  function formatTimeOnly(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleTimeString(undefined, {
+      hour: "numeric",
+      minute: "2-digit"
+    });
+  }
+
   function formatRelativeFromServer(iso) {
     const diffMs = new Date(iso).getTime() - state.serverNowMs;
     const absMin = Math.round(Math.abs(diffMs) / 60000);
@@ -114,6 +159,11 @@
     }
     const days = Math.round(hrs / 24);
     return diffMs >= 0 ? `In ${days}d` : `${days}d ago`;
+  }
+
+  function getLocalDayKey(dateObj) {
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}`;
   }
 
   function toDatetimeLocalValue(date) {
@@ -203,7 +253,157 @@
       })
       .join("");
     el.memberSelect.value = String(state.activeMemberId);
-    el.headerBalanceValue.textContent = String(getMemberBalance(state.activeMemberId));
+    const activeBalance = getMemberBalance(state.activeMemberId);
+    el.headerBalanceValue.textContent = String(activeBalance);
+
+    // Hero live snapshot
+    const completedCount = state.bookings.filter((b) => b.status === "Completed").length;
+    el.heroLiveOffers.textContent = `${state.offers.length} Live Offers`;
+    el.heroActiveCredits.textContent = String(activeBalance);
+    el.heroCompletedCount.textContent = String(completedCount);
+  }
+
+  function renderRecommendations() {
+    const activeBalance = getMemberBalance(state.activeMemberId);
+    const activeName = getMemberName(state.activeMemberId);
+    const bookedOfferIds = new Set(
+      state.bookings
+        .filter((b) => b.learner_id === state.activeMemberId && b.status !== "Cancelled")
+        .map((b) => b.offer_id)
+    );
+    const bookedCategories = new Set(
+      state.offers.filter((o) => bookedOfferIds.has(o.id)).map((o) => o.category)
+    );
+
+    el.recommendationsSubtitle.textContent = `Matched for ${activeName} (${activeBalance} credit${activeBalance === 1 ? "" : "s"} available).`;
+
+    const candidates = state.offers
+      .filter((offer) => offer.mentor_id !== state.activeMemberId && offer.cost <= activeBalance)
+      .map((offer) => {
+        const openFutureSlots = state.slots
+          .filter(
+            (s) =>
+              s.offer_id === offer.id &&
+              !s.is_booked &&
+              new Date(s.starts_at).getTime() > state.serverNowMs
+          )
+          .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+        const ratingStats = getOfferRatingStats(offer.id);
+        return { offer, openFutureSlots, ratingStats };
+      })
+      .filter((item) => item.openFutureSlots.length > 0 && !bookedOfferIds.has(item.offer.id));
+
+    candidates.sort((a, b) => {
+      const aNewCat = bookedCategories.has(a.offer.category) ? 0 : 1;
+      const bNewCat = bookedCategories.has(b.offer.category) ? 0 : 1;
+      if (bNewCat !== aNewCat) return bNewCat - aNewCat;
+      const ra = a.ratingStats.avg === null ? 0 : a.ratingStats.avg;
+      const rb = b.ratingStats.avg === null ? 0 : b.ratingStats.avg;
+      if (rb !== ra) return rb - ra;
+      return a.offer.cost - b.offer.cost;
+    });
+
+    const topPicks = candidates.slice(0, 3);
+    if (topPicks.length === 0) {
+      el.recommendationsGrid.innerHTML = `
+        <div class="empty-state" style="grid-column: 1 / -1;">
+          <p>No affordable unbooked open offers match ${escapeHtml(activeName)}'s current balance (${activeBalance} cr).</p>
+          <p>Complete a mentoring session on Mentor Desk or cancel an upcoming session to free credits.</p>
+        </div>
+      `;
+      return;
+    }
+
+    el.recommendationsGrid.innerHTML = topPicks
+      .map(({ offer, openFutureSlots, ratingStats }) => {
+        const nextSlot = openFutureSlots[0];
+        const isNewCategory = !bookedCategories.has(offer.category);
+        return `
+          <div class="rec-card">
+            <div>
+              <div class="badge-group">
+                <span class="badge badge-category">${escapeHtml(offer.category)}</span>
+                <span class="badge badge-level">${escapeHtml(offer.level)}</span>
+                ${isNewCategory ? `<span class="badge badge-accent-soft">New Skill Area</span>` : ""}
+              </div>
+              <h4 class="rec-title">${escapeHtml(offer.title)}</h4>
+              <div class="rec-meta">
+                Mentor: <strong>${escapeHtml(getMemberName(offer.mentor_id))}</strong> · ${offer.duration} min · ${escapeHtml(formatRatingBadge(ratingStats))}
+              </div>
+              <div class="rec-meta" style="margin-top:4px;">
+                Next open: <strong>${escapeHtml(formatDateTime(nextSlot.starts_at))}</strong>
+              </div>
+            </div>
+            <div class="rec-footer">
+              <strong>${offer.cost} credit${offer.cost === 1 ? "" : "s"}</strong>
+              <button type="button" class="btn btn-sm btn-accent quick-book-btn" data-slot-id="${nextSlot.id}">Quick Book</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function renderLeaderboard() {
+    const offerById = new Map(state.offers.map((o) => [o.id, o]));
+
+    const rows = state.members.map((member) => {
+      const completedTaught = state.bookings.filter((b) => {
+        const off = offerById.get(b.offer_id);
+        return off && off.mentor_id === member.id && b.status === "Completed";
+      }).length;
+
+      const earnedCredits = state.ledger
+        .filter((l) => l.member_id === member.id && l.type === "earning")
+        .reduce((sum, l) => sum + Number(l.amount || 0), 0);
+
+      const mentorRatings = state.bookings
+        .filter((b) => {
+          const off = offerById.get(b.offer_id);
+          return off && off.mentor_id === member.id && b.rating !== null && b.rating !== undefined;
+        })
+        .map((b) => Number(b.rating));
+
+      const avgRating =
+        mentorRatings.length > 0
+          ? mentorRatings.reduce((s, v) => s + v, 0) / mentorRatings.length
+          : null;
+
+      return {
+        member,
+        completedTaught,
+        earnedCredits,
+        avgRating,
+        ratingCount: mentorRatings.length
+      };
+    });
+
+    rows.sort((a, b) => {
+      if (b.completedTaught !== a.completedTaught) return b.completedTaught - a.completedTaught;
+      const ra = a.avgRating === null ? -1 : a.avgRating;
+      const rb = b.avgRating === null ? -1 : b.avgRating;
+      if (rb !== ra) return rb - ra;
+      return b.earnedCredits - a.earnedCredits || a.member.id - b.member.id;
+    });
+
+    el.leaderboardContainer.innerHTML = rows
+      .map((item, idx) => {
+        const rank = idx + 1;
+        const ratingStr =
+          item.avgRating === null ? "No ratings" : `${item.avgRating.toFixed(1)} ★ (${item.ratingCount})`;
+        return `
+          <div class="leader-card">
+            <span class="leader-rank ${rank === 1 ? "rank-1" : ""}">#${rank}</span>
+            <div class="leader-info">
+              <div class="leader-name">${escapeHtml(item.member.name)}</div>
+              <div class="leader-stats">
+                ${item.completedTaught} taught · +${item.earnedCredits} cr earned · ${ratingStr}
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
   }
 
   function populateCategoryFilter() {
@@ -321,11 +521,7 @@
                     rowClass = "slot-row slot-muted";
                   }
 
-                  const btnLabel = isOwn
-                    ? "Book (Own)"
-                    : offer.isFullyBooked
-                      ? "Book"
-                      : "Book";
+                  const btnLabel = isOwn ? "Book (Own)" : "Book";
 
                   return `
                     <div class="${rowClass}">
@@ -440,7 +636,170 @@
     `;
   }
 
+  function exportWalletCsv() {
+    const memberLedger = state.ledger.filter((entry) => entry.member_id === state.activeMemberId);
+    if (memberLedger.length === 0) {
+      showStatus("error", `No ledger entries to export for ${getMemberName(state.activeMemberId)}.`);
+      return;
+    }
+
+    const csvEscape = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const header = ["Date", "Type", "Amount", "Booking ID", "Skill"];
+    const lines = [
+      header.map(csvEscape).join(","),
+      ...memberLedger.map((entry) =>
+        [
+          new Date(entry.created_at).toISOString(),
+          entry.type,
+          entry.amount,
+          entry.booking_id || "",
+          entry.skill_title
+        ]
+          .map(csvEscape)
+          .join(",")
+      )
+    ];
+
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const slug = getMemberName(state.activeMemberId).toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `skillswap-wallet-${slug}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+
+    showStatus("success", `Exported ${memberLedger.length} transaction${memberLedger.length === 1 ? "" : "s"} to CSV.`);
+  }
+
+  function renderCalendar() {
+    const slotMap = new Map(state.slots.map((s) => [s.id, s]));
+    const offerMap = new Map(state.offers.map((o) => [o.id, o]));
+
+    const days = [];
+    for (let i = 0; i < 7; i += 1) {
+      const d = new Date(state.serverNowMs + i * 24 * 60 * 60 * 1000);
+      days.push({
+        index: i,
+        key: getLocalDayKey(d),
+        dow: d.toLocaleDateString(undefined, { weekday: "short" }),
+        dom: d.getDate(),
+        fullLabel: d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })
+      });
+    }
+
+    const eventsByDay = new Map(days.map((d) => [d.key, []]));
+
+    // Active member's booked sessions
+    state.bookings
+      .filter((b) => b.learner_id === state.activeMemberId && b.status === "Booked")
+      .forEach((b) => {
+        const slot = slotMap.get(b.slot_id);
+        const offer = offerMap.get(b.offer_id);
+        if (!slot || !offer) return;
+        const key = getLocalDayKey(new Date(slot.starts_at));
+        if (eventsByDay.has(key)) {
+          eventsByDay.get(key).push({
+            kind: "booked",
+            startsAt: slot.starts_at,
+            title: offer.title,
+            mentorName: getMemberName(offer.mentor_id),
+            cost: b.cost,
+            bookingId: b.id,
+            slotId: slot.id
+          });
+        }
+      });
+
+    // Open future peer slots
+    state.slots
+      .filter((s) => !s.is_booked && new Date(s.starts_at).getTime() > state.serverNowMs)
+      .forEach((s) => {
+        const offer = offerMap.get(s.offer_id);
+        if (!offer || offer.mentor_id === state.activeMemberId) return;
+        const key = getLocalDayKey(new Date(s.starts_at));
+        if (eventsByDay.has(key)) {
+          eventsByDay.get(key).push({
+            kind: "open",
+            startsAt: s.starts_at,
+            title: offer.title,
+            mentorName: getMemberName(offer.mentor_id),
+            cost: offer.cost,
+            slotId: s.id
+          });
+        }
+      });
+
+    if (state.selectedDayIndex < 0 || state.selectedDayIndex >= days.length) {
+      state.selectedDayIndex = 0;
+    }
+
+    el.calendarDaysStrip.innerHTML = days
+      .map((day) => {
+        const list = eventsByDay.get(day.key) || [];
+        const activeClass = day.index === state.selectedDayIndex ? "active" : "";
+        return `
+          <button type="button" class="calendar-day-btn ${activeClass}" data-day-index="${day.index}">
+            <span class="cal-dow">${escapeHtml(day.dow)}</span>
+            <span class="cal-dom">${day.dom}</span>
+            <span class="cal-count">${list.length} slot${list.length === 1 ? "" : "s"}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    const selectedDay = days[state.selectedDayIndex];
+    el.selectedDayLabel.textContent = selectedDay.fullLabel;
+    const dayEvents = (eventsByDay.get(selectedDay.key) || []).sort(
+      (a, b) => new Date(a.startsAt) - new Date(b.startsAt)
+    );
+
+    if (dayEvents.length === 0) {
+      el.calendarDayDetails.innerHTML = `
+        <div class="empty-state">
+          <p>No booked sessions or open peer slots scheduled on ${escapeHtml(selectedDay.fullLabel)}.</p>
+        </div>
+      `;
+      return;
+    }
+
+    el.calendarDayDetails.innerHTML = dayEvents
+      .map((ev) => {
+        if (ev.kind === "booked") {
+          return `
+            <div class="cal-event-row">
+              <div class="cal-event-info">
+                <div>
+                  <span class="badge badge-booked">Your Booked Session · ${escapeHtml(ev.bookingId)}</span>
+                  <strong> ${escapeHtml(ev.title)}</strong>
+                </div>
+                <small style="color: var(--text-muted);">${escapeHtml(formatTimeOnly(ev.startsAt))} · Mentor: ${escapeHtml(ev.mentorName)} · ${ev.cost} cr</small>
+              </div>
+              <button type="button" class="btn btn-sm btn-danger-outline cancel-booking-btn" data-booking-id="${escapeHtml(ev.bookingId)}">Cancel</button>
+            </div>
+          `;
+        }
+        return `
+          <div class="cal-event-row">
+            <div class="cal-event-info">
+              <div>
+                <span class="badge badge-open">Open Peer Slot</span>
+                <strong> ${escapeHtml(ev.title)}</strong>
+              </div>
+              <small style="color: var(--text-muted);">${escapeHtml(formatTimeOnly(ev.startsAt))} · Mentor: ${escapeHtml(ev.mentorName)} · ${ev.cost} cr</small>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary cal-book-btn" data-slot-id="${ev.slotId}">Book</button>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
   function renderMySessions() {
+    renderCalendar();
+
     const slotMap = new Map(state.slots.map((s) => [s.id, s]));
     const offerMap = new Map(state.offers.map((o) => [o.id, o]));
 
@@ -452,7 +811,9 @@
         return new Date(sbSlot?.starts_at || 0) - new Date(sa?.starts_at || 0);
       });
 
+    const activeCount = myBookings.filter((b) => b.status === "Booked").length;
     el.sessionsCountChip.textContent = `${myBookings.length} booking${myBookings.length === 1 ? "" : "s"}`;
+    el.activeBookingsCountChip.textContent = `${activeCount} / 3 active`;
 
     if (myBookings.length === 0) {
       el.mySessionsContainer.innerHTML = `
@@ -672,7 +1033,9 @@
 
   function renderAll() {
     renderHeader();
+    renderRecommendations();
     renderMarketplace();
+    renderLeaderboard();
     renderWallet();
     renderMySessions();
     renderMentorDesk();
@@ -748,8 +1111,32 @@
     }
   }
 
+  function bookSlotById(slotId) {
+    runRpcAction(
+      "book_slot",
+      { p_member_id: state.activeMemberId, p_slot_id: slotId },
+      (data) =>
+        `Booked! Booking ID: ${data.booking_id} — ${data.skill} (${data.cost} credit${data.cost === 1 ? "" : "s"} deducted). New balance: ${data.new_balance}.`
+    );
+  }
+
   // Event Listeners
   el.dismissStatusBtn.addEventListener("click", hideStatus);
+
+  el.themeToggleBtn.addEventListener("click", () => {
+    applyTheme(state.theme === "dark" ? "light" : "dark");
+  });
+
+  el.exploreSkillsBtn.addEventListener("click", () => {
+    setActiveTab("marketplace");
+    el.marketplaceSection.scrollIntoView({ behavior: "smooth" });
+  });
+
+  el.becomeMentorBtn.addEventListener("click", () => {
+    setActiveTab("mentor");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setTimeout(() => el.offerTitle.focus(), 180);
+  });
 
   el.memberSelect.addEventListener("change", () => {
     state.activeMemberId = Number(el.memberSelect.value);
@@ -768,23 +1155,51 @@
     runRpcAction("reset_demo", {}, () => "Demo data reset to initial state.");
   });
 
+  el.exportCsvBtn.addEventListener("click", exportWalletCsv);
+
   // Marketplace Filters
   el.searchInput.addEventListener("input", renderMarketplace);
   el.categoryFilter.addEventListener("change", renderMarketplace);
   el.levelFilter.addEventListener("change", renderMarketplace);
   el.sortSelect.addEventListener("change", renderMarketplace);
 
-  // Delegated Marketplace Book click
+  // Delegated Marketplace & Recommendations Book clicks
   el.marketplaceGrid.addEventListener("click", (event) => {
     const btn = event.target.closest(".book-slot-btn");
     if (!btn) return;
-    const slotId = Number(btn.dataset.slotId);
-    runRpcAction(
-      "book_slot",
-      { p_member_id: state.activeMemberId, p_slot_id: slotId },
-      (data) =>
-        `Booked! Booking ID: ${data.booking_id} — ${data.skill} (${data.cost} credit${data.cost === 1 ? "" : "s"} deducted). New balance: ${data.new_balance}.`
-    );
+    bookSlotById(Number(btn.dataset.slotId));
+  });
+
+  el.recommendationsGrid.addEventListener("click", (event) => {
+    const btn = event.target.closest(".quick-book-btn");
+    if (!btn) return;
+    bookSlotById(Number(btn.dataset.slotId));
+  });
+
+  // Delegated Calendar interactions
+  el.calendarDaysStrip.addEventListener("click", (event) => {
+    const dayBtn = event.target.closest(".calendar-day-btn");
+    if (!dayBtn) return;
+    state.selectedDayIndex = Number(dayBtn.dataset.dayIndex);
+    renderCalendar();
+  });
+
+  el.calendarDayDetails.addEventListener("click", (event) => {
+    const bookBtn = event.target.closest(".cal-book-btn");
+    if (bookBtn) {
+      bookSlotById(Number(bookBtn.dataset.slotId));
+      return;
+    }
+    const cancelBtn = event.target.closest(".cancel-booking-btn");
+    if (cancelBtn) {
+      const bookingId = cancelBtn.dataset.bookingId;
+      runRpcAction(
+        "cancel_booking",
+        { p_member_id: state.activeMemberId, p_booking_id: bookingId },
+        (data) =>
+          `Cancelled ${data.booking_id}. ${data.full_refund ? "Full" : "Partial"} refund of ${data.refund} credit${data.refund === 1 ? "" : "s"} issued and slot reopened.`
+      );
+    }
   });
 
   // Delegated My Sessions Cancel & Rate clicks
@@ -901,6 +1316,7 @@
 
   // Boot
   (async function init() {
+    applyTheme(state.theme);
     setActiveTab(state.activeTab);
     try {
       await loadAllData();

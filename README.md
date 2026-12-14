@@ -11,7 +11,8 @@ SkillSwap is a peer skill-exchange web application built with plain HTML, CSS, J
 - **Booking Rules:** Atomic `book_slot` RPC with row-level locking (`FOR UPDATE`) and server `now()` checks. Enforces single-learner slots, deducts credits immediately, generates unique booking IDs (`BK-xxxx`), and blocks with distinct messages for: own offer, slot in past, slot taken, 3 active bookings limit, overlapping session, and insufficient credits.
 - **My Sessions:** Lists learner bookings (`Booked`, `Completed`, `Cancelled`). Allows cancellation only on `Booked` sessions (2+ hours before start = full refund; under 2 hours = `floor(cost / 2)`) and reopens the slot. Allows learners to rate `Completed` sessions once (`1`–`5`), updating offer averages.
 - **Mentor Desk:** Form to publish new skill offers with validation and future slots. Lists bookings on the mentor's own offers sorted by start time, and allows completing only `Booked` sessions after start time (`complete_booking`) to credit mentor earnings.
-- **Demo Switcher & Reset:** Header member selector switches across 4 fictional demo members and updates every view; **Reset Demo** calls `reset_demo()` to restore relative seed data.
+- **Demo Switcher & Reset:** Header member selector switches across 4 fictional demo members and updates every view; **Reset Demo Data** calls `reset_demo()` to restore relative seed data.
+- **Additional Features:** Landing hero section (`Explore Skills`, `Become a Mentor`, editable roll number placeholder), **Recommended For You** personalized picks, **Skill Champions** leaderboard, **Interactive 7-Day Session Calendar**, **Export CSV** on Credit Wallet, and **Dark Mode** toggle.
 
 ## Database Setup
 

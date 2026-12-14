@@ -1,9 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SkillSwap — Peer Skill Exchange</title>
+  <title>SkillSwap — Peer Skill Exchange &amp; Time-Credit Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
@@ -13,13 +16,21 @@
     <div class="container topbar-inner">
       <div class="brand-group">
         <div class="brand-row">
-          <span class="brand-logo" aria-hidden="true">⇄</span>
+          <span class="brand-logo" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 3l4 4-4 4"></path>
+              <path d="M20 7H4"></path>
+              <path d="M8 21l-4-4 4-4"></path>
+              <path d="M4 17h16"></path>
+            </svg>
+          </span>
           <div>
             <h1 class="brand-title">SkillSwap</h1>
             <p class="brand-subtitle">Peer Skill Exchange &amp; Time Credits</p>
           </div>
         </div>
-        <span class="roll-badge" id="rollNumberBadge">Roll No: 2601040024</span>
+        <!-- Replace Roll No below if needed -->
+        <span class="roll-badge" id="rollNumberBadge" data-placeholder="YOUR_ROLL_NUMBER">Roll No: 2601040024</span>
       </div>
 
       <div class="controls-group">
@@ -27,69 +38,177 @@
           <label for="memberSelect">Active Member</label>
           <select id="memberSelect" aria-label="Switch demo member"></select>
         </div>
+
         <div class="balance-pill" id="headerBalancePill" title="Current Credit Balance">
+          <span class="balance-icon" aria-hidden="true">✦</span>
           <span class="balance-label">Credits</span>
           <strong class="balance-value" id="headerBalanceValue">—</strong>
         </div>
-        <button type="button" id="resetDemoBtn" class="btn btn-danger-outline">Reset Demo</button>
+
+        <button type="button" id="themeToggleBtn" class="btn btn-ghost btn-icon-text" aria-label="Toggle dark mode">
+          <span id="themeIcon" aria-hidden="true">☾</span>
+          <span id="themeLabel">Dark</span>
+        </button>
+
+        <button type="button" id="resetDemoBtn" class="btn btn-danger-outline">Reset Demo Data</button>
       </div>
     </div>
 
     <nav class="container nav-tabs" aria-label="Main navigation">
-      <button type="button" class="nav-tab active" data-tab="marketplace">Marketplace</button>
-      <button type="button" class="nav-tab" data-tab="wallet">Wallet</button>
-      <button type="button" class="nav-tab" data-tab="sessions">My Sessions</button>
-      <button type="button" class="nav-tab" data-tab="mentor">Mentor Desk</button>
+      <button type="button" class="nav-tab active" data-tab="marketplace">
+        <span class="tab-dot" aria-hidden="true"></span>Marketplace
+      </button>
+      <button type="button" class="nav-tab" data-tab="wallet">
+        <span class="tab-dot" aria-hidden="true"></span>Credit Wallet
+      </button>
+      <button type="button" class="nav-tab" data-tab="sessions">
+        <span class="tab-dot" aria-hidden="true"></span>My Sessions
+      </button>
+      <button type="button" class="nav-tab" data-tab="mentor">
+        <span class="tab-dot" aria-hidden="true"></span>Mentor Desk
+      </button>
     </nav>
   </header>
 
   <main class="container main-content">
+    <!-- Notification Banner -->
     <div id="statusBanner" class="status-banner hidden" role="status" aria-live="polite">
-      <span id="statusMessage"></span>
+      <div class="status-content">
+        <span id="statusIcon" class="status-icon" aria-hidden="true"></span>
+        <span id="statusMessage"></span>
+      </div>
       <button type="button" id="dismissStatusBtn" class="status-dismiss" aria-label="Dismiss message">&times;</button>
     </div>
 
-    <!-- MARKETPLACE VIEW -->
-    <section id="view-marketplace" class="view active" aria-labelledby="marketplaceHeading">
-      <div class="section-header">
-        <div>
-          <h2 id="marketplaceHeading">Skill Marketplace</h2>
-          <p class="section-desc">Browse peer offers, filter by topic or level, and book an open time slot with credits.</p>
+    <!-- MARKETPLACE / LANDING VIEW -->
+    <section id="view-marketplace" class="view active" aria-labelledby="heroHeadline">
+      <!-- Startup Hero Banner -->
+      <div class="hero-card">
+        <div class="hero-copy">
+          <div class="hero-eyebrow-row">
+            <span class="hero-eyebrow">Time-Credit Peer Learning</span>
+            <!-- Replace Roll No placeholder below if needed -->
+            <span class="hero-roll-chip">Student Roll No: <strong>2601040024</strong></span>
+          </div>
+          <h2 id="heroHeadline" class="hero-headline">Your Skills Are Worth Something.</h2>
+          <p class="hero-subheadline">Trade Knowledge. Not Money.</p>
+          <p class="hero-description">
+            Discover talented students, share what you know, and earn credits to learn something new.
+          </p>
+          <div class="hero-actions">
+            <button type="button" id="exploreSkillsBtn" class="btn btn-accent btn-lg">Explore Skills</button>
+            <button type="button" id="becomeMentorBtn" class="btn btn-hero-outline btn-lg">Become a Mentor</button>
+          </div>
         </div>
-        <span class="count-chip" id="offerCountChip">0 offers</span>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="hero-orb hero-orb-1"></div>
+          <div class="hero-orb hero-orb-2"></div>
+          <div class="hero-preview-card">
+            <div class="preview-header">
+              <span class="preview-pill">Live Exchange</span>
+              <span class="preview-credits" id="heroLiveOffers">12+ Offers</span>
+            </div>
+            <svg class="hero-svg" viewBox="0 0 280 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="8" y="18" width="118" height="72" rx="14" fill="rgba(255,255,255,0.14)" stroke="rgba(255,255,255,0.28)" />
+              <circle cx="32" cy="42" r="11" fill="#F97316" />
+              <path d="M27 42l3 3 6-6" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <rect x="52" y="34" width="58" height="7" rx="3.5" fill="#fff" fill-opacity="0.9" />
+              <rect x="52" y="47" width="42" height="5" rx="2.5" fill="#DDD6FE" fill-opacity="0.8" />
+              <rect x="20" y="66" width="90" height="12" rx="6" fill="rgba(255,255,255,0.18)" />
+              <rect x="154" y="58" width="118" height="72" rx="14" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.32)" />
+              <circle cx="178" cy="82" r="11" fill="#C4B5FD" />
+              <path d="M174 82h8M178 78v8" stroke="#2E1065" stroke-width="2" stroke-linecap="round" />
+              <rect x="198" y="74" width="60" height="7" rx="3.5" fill="#fff" fill-opacity="0.92" />
+              <rect x="198" y="87" width="44" height="5" rx="2.5" fill="#FED7AA" fill-opacity="0.9" />
+              <rect x="166" y="106" width="92" height="12" rx="6" fill="#F97316" fill-opacity="0.85" />
+              <path d="M128 52 C148 36, 168 36, 184 52" stroke="#FDBA74" stroke-width="2.5" stroke-dasharray="4 4" stroke-linecap="round" />
+              <path d="M150 96 C132 112, 110 112, 94 96" stroke="#C4B5FD" stroke-width="2.5" stroke-dasharray="4 4" stroke-linecap="round" />
+            </svg>
+            <div class="preview-stats-row">
+              <div class="preview-stat">
+                <strong id="heroActiveCredits">10</strong>
+                <span>Your Credits</span>
+              </div>
+              <div class="preview-stat">
+                <strong id="heroCompletedCount">0</strong>
+                <span>Completed Swaps</span>
+              </div>
+              <div class="preview-stat">
+                <strong>1–5 ★</strong>
+                <span>Peer Rated</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div class="filter-bar card">
-        <div class="field">
-          <label for="searchInput">Search Title or Mentor</label>
-          <input type="search" id="searchInput" placeholder="e.g. SQL, Diya, Guitar..." />
+      <!-- Personalized Skill Recommendations -->
+      <div class="card creative-panel" id="recommendationsPanel">
+        <div class="panel-header-row">
+          <div>
+            <h3 class="panel-title">Recommended For You</h3>
+            <p class="panel-subtitle" id="recommendationsSubtitle">Matched to your credit balance and unbooked skill categories.</p>
+          </div>
+          <span class="badge badge-lavender">Personalized</span>
         </div>
-        <div class="field">
-          <label for="categoryFilter">Category</label>
-          <select id="categoryFilter">
-            <option value="all">All Categories</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="levelFilter">Level</label>
-          <select id="levelFilter">
-            <option value="all">All Levels</option>
-            <option value="Beginner">Beginner</option>
-            <option value="Intermediate">Intermediate</option>
-            <option value="Advanced">Advanced</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="sortSelect">Sort By</label>
-          <select id="sortSelect">
-            <option value="cost-asc">Cost: Low to High</option>
-            <option value="cost-desc">Cost: High to Low</option>
-            <option value="rating-desc">Rating: High to Low</option>
-          </select>
-        </div>
+        <div id="recommendationsGrid" class="recommendations-grid"></div>
       </div>
 
-      <div id="marketplaceGrid" class="offers-grid"></div>
+      <!-- Skill Marketplace Section -->
+      <div id="marketplaceSection" class="section-Anchor">
+        <div class="section-header">
+          <div>
+            <h2 id="marketplaceHeading">Skill Marketplace</h2>
+            <p class="section-desc">Search by title or mentor, filter by category and level, sort by credit cost or rating, and book an open slot.</p>
+          </div>
+          <span class="count-chip" id="offerCountChip">0 offers</span>
+        </div>
+
+        <div class="filter-bar card">
+          <div class="field">
+            <label for="searchInput">Search Title or Mentor</label>
+            <input type="search" id="searchInput" placeholder="e.g. SQL, Diya, Guitar..." />
+          </div>
+          <div class="field">
+            <label for="categoryFilter">Category</label>
+            <select id="categoryFilter">
+              <option value="all">All Categories</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="levelFilter">Level</label>
+            <select id="levelFilter">
+              <option value="all">All Levels</option>
+              <option value="Beginner">Beginner</option>
+              <option value="Intermediate">Intermediate</option>
+              <option value="Advanced">Advanced</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sortSelect">Sort By</label>
+            <select id="sortSelect">
+              <option value="cost-asc">Cost: Low to High</option>
+              <option value="cost-desc">Cost: High to Low</option>
+              <option value="rating-desc">Rating: High to Low</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="marketplaceGrid" class="offers-grid"></div>
+      </div>
+
+      <!-- Skill Champions Leaderboard -->
+      <div class="card creative-panel leaderboard-panel">
+        <div class="panel-header-row">
+          <div>
+            <h3 class="panel-title">Skill Champions Leaderboard</h3>
+            <p class="panel-subtitle">Live rankings based on completed sessions mentored, credits earned, and peer ratings.</p>
+          </div>
+          <span class="badge badge-accent-soft">Top Mentors</span>
+        </div>
+        <div id="leaderboardContainer" class="leaderboard-grid"></div>
+      </div>
     </section>
 
     <!-- WALLET VIEW -->
@@ -99,6 +218,7 @@
           <h2 id="walletHeading">Credit Wallet &amp; Ledger</h2>
           <p class="section-desc">Every member starts with 10 credits. Balance = 10 + sum of all ledger entries.</p>
         </div>
+        <button type="button" id="exportCsvBtn" class="btn btn-secondary">Export CSV</button>
       </div>
 
       <div class="stats-grid" id="walletStatsGrid">
@@ -135,7 +255,24 @@
         <span class="count-chip" id="sessionsCountChip">0 bookings</span>
       </div>
 
+      <!-- Interactive Upcoming-Session Calendar -->
+      <div class="card creative-panel calendar-panel">
+        <div class="panel-header-row">
+          <div>
+            <h3 class="panel-title">Interactive 7-Day Session Calendar</h3>
+            <p class="panel-subtitle">Select a day to inspect your booked sessions and open peer slots happening that day.</p>
+          </div>
+          <span class="badge badge-lavender" id="selectedDayLabel">Next 7 Days</span>
+        </div>
+        <div id="calendarDaysStrip" class="calendar-days-strip"></div>
+        <div id="calendarDayDetails" class="calendar-day-details"></div>
+      </div>
+
       <div class="card table-card">
+        <div class="table-header-row">
+          <h3>Your Bookings</h3>
+          <span class="count-chip" id="activeBookingsCountChip">0 active</span>
+        </div>
         <div id="mySessionsContainer"></div>
       </div>
     </section>
