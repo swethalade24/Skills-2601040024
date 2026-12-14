@@ -524,7 +524,7 @@ BEGIN
   -- 12 Offers across categories, levels, durations (30/60), costs (1-5)
   INSERT INTO offers (id, mentor_id, title, category, level, duration, cost) VALUES
     (1,  1, 'React & Hooks Deep Dive',           'Coding',    'Intermediate', 60, 4),
-    (2,  2, 'System Design & Architecture Mock', 'Coding',    'Advanced',     60, 5),
+    (2,  1, 'System Design & Architecture Mock', 'Coding',    'Advanced',     60, 5),
     (3,  1, 'Figma Auto-Layout & Components',    'Design',    'Beginner',     30, 2),
     (4,  2, 'UI Typography & Color Systems',     'Design',    'Intermediate', 30, 2),
     (5,  3, 'SQL Query Tuning & Indexing',       'Coding',    'Intermediate', 60, 3),

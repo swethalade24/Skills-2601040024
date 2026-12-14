@@ -287,6 +287,7 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+  min-width: 0;
 }
 
 /* Fields & Inputs */
@@ -623,6 +624,8 @@ body {
 
 .table-card {
   padding: 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .table-header-row {
@@ -640,7 +643,9 @@ body {
 
 .table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 table {
@@ -704,9 +709,13 @@ th {
 /* Mentor Desk Layout */
 .mentor-layout {
   display: grid;
-  grid-template-columns: 380px 1fr;
+  grid-template-columns: 380px minmax(0, 1fr);
   gap: 18px;
   align-items: start;
+}
+
+.mentor-layout > * {
+  min-width: 0;
 }
 
 .form-card {
@@ -757,6 +766,7 @@ th {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
 }
 
 .empty-state {
@@ -788,7 +798,7 @@ th {
   }
 
   .mentor-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -806,6 +816,28 @@ th {
     flex: 1;
   }
 
+  .nav-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    overflow-x: visible;
+    padding-bottom: 8px;
+  }
+
+  .nav-tab {
+    padding: 8px 10px;
+    font-size: 0.84rem;
+    text-align: center;
+    border-radius: 8px;
+    border-bottom: none;
+    background: var(--surface-muted);
+  }
+
+  .nav-tab.active {
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+
   .filter-bar,
   .stats-grid,
   .form-row-2 {
@@ -814,5 +846,15 @@ th {
 
   .offers-grid {
     grid-template-columns: 1fr;
+  }
+
+  th,
+  td {
+    padding: 8px 6px;
+    font-size: 0.8rem;
+  }
+
+  .slot-input-row {
+    flex-wrap: wrap;
   }
 }
