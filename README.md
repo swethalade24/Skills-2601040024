@@ -33,3 +33,4 @@ SkillSwap is a peer skill-exchange web application built with plain HTML, CSS, J
 
 - Demo mode uses a member-switcher dropdown without user authentication (`anon` key + `SECURITY DEFINER` RPCs); production use would require Supabase Auth and per-user `auth.uid()` RLS/RPC checks.
 - No automated push notifications or email reminders are configured for upcoming booked sessions.
+# Skillswap
