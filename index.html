@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkillSwap — Peer Skill Exchange</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-group">
+        <div class="brand-row">
+          <span class="brand-logo" aria-hidden="true">⇄</span>
+          <div>
+            <h1 class="brand-title">SkillSwap</h1>
+            <p class="brand-subtitle">Peer Skill Exchange &amp; Time Credits</p>
+          </div>
+        </div>
+        <span class="roll-badge" id="rollNumberBadge">Roll No: 2601040024</span>
+      </div>
+
+      <div class="controls-group">
+        <div class="member-switcher">
+          <label for="memberSelect">Active Member</label>
+          <select id="memberSelect" aria-label="Switch demo member"></select>
+        </div>
+        <div class="balance-pill" id="headerBalancePill" title="Current Credit Balance">
+          <span class="balance-label">Credits</span>
+          <strong class="balance-value" id="headerBalanceValue">—</strong>
+        </div>
+        <button type="button" id="resetDemoBtn" class="btn btn-danger-outline">Reset Demo</button>
+      </div>
+    </div>
+
+    <nav class="container nav-tabs" aria-label="Main navigation">
+      <button type="button" class="nav-tab active" data-tab="marketplace">Marketplace</button>
+      <button type="button" class="nav-tab" data-tab="wallet">Wallet</button>
+      <button type="button" class="nav-tab" data-tab="sessions">My Sessions</button>
+      <button type="button" class="nav-tab" data-tab="mentor">Mentor Desk</button>
+    </nav>
+  </header>
+
+  <main class="container main-content">
+    <div id="statusBanner" class="status-banner hidden" role="status" aria-live="polite">
+      <span id="statusMessage"></span>
+      <button type="button" id="dismissStatusBtn" class="status-dismiss" aria-label="Dismiss message">&times;</button>
+    </div>
+
+    <!-- MARKETPLACE VIEW -->
+    <section id="view-marketplace" class="view active" aria-labelledby="marketplaceHeading">
+      <div class="section-header">
+        <div>
+          <h2 id="marketplaceHeading">Skill Marketplace</h2>
+          <p class="section-desc">Browse peer offers, filter by topic or level, and book an open time slot with credits.</p>
+        </div>
+        <span class="count-chip" id="offerCountChip">0 offers</span>
+      </div>
+
+      <div class="filter-bar card">
+        <div class="field">
+          <label for="searchInput">Search Title or Mentor</label>
+          <input type="search" id="searchInput" placeholder="e.g. SQL, Diya, Guitar..." />
+        </div>
+        <div class="field">
+          <label for="categoryFilter">Category</label>
+          <select id="categoryFilter">
+            <option value="all">All Categories</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="levelFilter">Level</label>
+          <select id="levelFilter">
+            <option value="all">All Levels</option>
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sortSelect">Sort By</label>
+          <select id="sortSelect">
+            <option value="cost-asc">Cost: Low to High</option>
+            <option value="cost-desc">Cost: High to Low</option>
+            <option value="rating-desc">Rating: High to Low</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="marketplaceGrid" class="offers-grid"></div>
+    </section>
+
+    <!-- WALLET VIEW -->
+    <section id="view-wallet" class="view" aria-labelledby="walletHeading">
+      <div class="section-header">
+        <div>
+          <h2 id="walletHeading">Credit Wallet &amp; Ledger</h2>
+          <p class="section-desc">Every member starts with 10 credits. Balance = 10 + sum of all ledger entries.</p>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="walletStatsGrid">
+        <div class="card stat-card">
+          <span class="stat-label">Starting Credits</span>
+          <strong class="stat-value">10</strong>
+        </div>
+        <div class="card stat-card">
+          <span class="stat-label">Ledger Net</span>
+          <strong class="stat-value" id="walletNetValue">0</strong>
+        </div>
+        <div class="card stat-card stat-highlight">
+          <span class="stat-label">Current Balance</span>
+          <strong class="stat-value" id="walletBalanceValue">10</strong>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-header-row">
+          <h3>Transaction Ledger</h3>
+          <span class="count-chip" id="ledgerCountChip">0 entries</span>
+        </div>
+        <div id="walletLedgerContainer"></div>
+      </div>
+    </section>
+
+    <!-- MY SESSIONS VIEW -->
+    <section id="view-sessions" class="view" aria-labelledby="sessionsHeading">
+      <div class="section-header">
+        <div>
+          <h2 id="sessionsHeading">My Sessions</h2>
+          <p class="section-desc">Cancel 2+ hours early for a full refund (under 2 hours = half rounded down). Rate completed sessions once (1–5).</p>
+        </div>
+        <span class="count-chip" id="sessionsCountChip">0 bookings</span>
+      </div>
+
+      <div class="card table-card">
+        <div id="mySessionsContainer"></div>
+      </div>
+    </section>
+
+    <!-- MENTOR DESK VIEW -->
+    <section id="view-mentor" class="view" aria-labelledby="mentorHeading">
+      <div class="section-header">
+        <div>
+          <h2 id="mentorHeading">Mentor Desk</h2>
+          <p class="section-desc">Publish a new skill offer with future slots, or mark past-start booked sessions complete to earn credits.</p>
+        </div>
+      </div>
+
+      <div class="mentor-layout">
+        <div class="card form-card">
+          <h3>Create New Skill Offer</h3>
+          <form id="createOfferForm" novalidate>
+            <div class="field">
+              <label for="offerTitle">Offer Title</label>
+              <input type="text" id="offerTitle" placeholder="e.g. Docker Basics Workshop" />
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="offerCategory">Category</label>
+                <input type="text" id="offerCategory" list="categorySuggestions" placeholder="e.g. Coding" />
+                <datalist id="categorySuggestions">
+                  <option value="Coding"></option>
+                  <option value="Design"></option>
+                  <option value="Career"></option>
+                  <option value="Music"></option>
+                  <option value="Languages"></option>
+                </datalist>
+              </div>
+              <div class="field">
+                <label for="offerLevel">Level</label>
+                <select id="offerLevel">
+                  <option value="">Select level...</option>
+                  <option value="Beginner">Beginner</option>
+                  <option value="Intermediate">Intermediate</option>
+                  <option value="Advanced">Advanced</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="offerDuration">Duration (minutes)</label>
+                <select id="offerDuration">
+                  <option value="30">30 minutes</option>
+                  <option value="60" selected>60 minutes</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="offerCost">Cost (1–5 credits)</label>
+                <input type="number" id="offerCost" min="1" max="5" value="2" />
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="slots-field-header">
+                <label>Future Time Slots</label>
+                <button type="button" id="addSlotInputBtn" class="btn btn-secondary btn-sm">+ Add Slot</button>
+              </div>
+              <div id="slotInputsContainer" class="slot-inputs-list"></div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">Publish Offer</button>
+          </form>
+        </div>
+
+        <div class="mentor-right-col">
+          <div class="card table-card">
+            <div class="table-header-row">
+              <h3>Bookings on Your Offers</h3>
+              <span class="count-chip" id="mentorBookingsCountChip">0 bookings</span>
+            </div>
+            <div id="mentorBookingsContainer"></div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-header-row">
+              <h3>Your Published Offers</h3>
+              <span class="count-chip" id="mentorOffersCountChip">0 offers</span>
+            </div>
+            <div id="mentorOffersContainer"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
